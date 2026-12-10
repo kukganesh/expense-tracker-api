@@ -23,14 +23,17 @@ A small REST API for tracking expenses, built with **FastAPI** and **SQLite**. E
 ## Run it locally
 
 ```powershell
-# from the repo root
+git clone https://github.com/kukganesh/expense-tracker-api.git
+cd expense-tracker-api
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-cd day11\expense_api
 uvicorn main:app --reload
 ```
+
+Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
+
+The database file `expenses.db` is created automatically on the first run. It is not committed to git.
 
 Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 
@@ -108,9 +111,10 @@ You can send only `item`, only `amount`, or both.
 ## Project structure
 
 ```
-day11/expense_api/
-    main.py        # the API
-    expenses.db    # created on first run (ignored by git)
+expense-tracker-api/
+    main.py            # the API
+    requirements.txt   # fastapi, uvicorn, pydantic
+    expenses.db        # created on first run (ignored by git)
 ```
 
 ## Roadmap
