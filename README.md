@@ -2,7 +2,10 @@
 
 A small REST API for tracking expenses, built with **FastAPI** and **SQLite**. Expenses are stored in a database file, so the data survives a server restart.
 
-**Live link:** _coming soon (deployment is the next step)_
+- **Live API:** https://expense-tracker-api-c9bu.onrender.com
+- **Try it in the browser:** https://expense-tracker-api-c9bu.onrender.com/docs
+
+> The live demo runs on a free Render instance. It sleeps after about 15 minutes without requests, so the first request can take around 50 seconds. The demo data can also reset when the service restarts.
 
 ## What it does
 
@@ -23,17 +26,13 @@ A small REST API for tracking expenses, built with **FastAPI** and **SQLite**. E
 ## Run it locally
 
 ```powershell
-git clone https://github.com/kukganesh/expense-tracker-api.git
-cd expense-tracker-api
+# from the repo root
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+
 uvicorn main:app --reload
 ```
-
-Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
-
-The database file `expenses.db` is created automatically on the first run. It is not committed to git.
 
 Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 
@@ -114,13 +113,13 @@ You can send only `item`, only `amount`, or both.
 expense-tracker-api/
     main.py            # the API
     requirements.txt   # fastapi, uvicorn, pydantic
+    .gitignore         # keeps .venv, __pycache__ and *.db out of git
     expenses.db        # created on first run (ignored by git)
 ```
-
 
 ## Roadmap
 
 - [ ] Take the PATCH fields as a JSON body instead of query parameters
 - [ ] Monthly summary endpoint (total per month)
 - [ ] Tests with pytest and FastAPI's `TestClient`
-- [ ] Deploy and add the live link above
+- [x] Deploy and add the live link above (Render, free tier)
