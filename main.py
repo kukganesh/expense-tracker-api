@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 import sqlite3
 from pydantic import BaseModel, Field
 from pathlib import Path
+from fastapi.middleware.cors import CORSMiddleware
 
 DB_PATH = Path(__file__).parent / "expenses.db"
 
@@ -15,9 +16,17 @@ def get_conn():
     conn.row_factory = sqlite3.Row
     return conn
 
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 conn = get_conn()
 cur = conn.cursor()
-app = FastAPI()
 
 cur.execute("""
     CREATE TABLE IF NOT EXISTS expenses (
