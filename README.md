@@ -2,6 +2,7 @@
 
 A small REST API for tracking expenses, built with **FastAPI** and **SQLite**. Expenses are stored in a database file, so the data survives a server restart.
 
+- **Frontend:** https://expense-tracker-frontend-lime-chi.vercel.app/
 - **Live API:** https://expense-tracker-api-c9bu.onrender.com
 - **Try it in the browser:** https://expense-tracker-api-c9bu.onrender.com/docs
 
