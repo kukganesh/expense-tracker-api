@@ -1,3 +1,8 @@
+allow_origins=[
+    "http://localhost:5173",
+    "https://expense-tracker-frontend-lime-chi.vercel.app",
+],
+
 from fastapi import FastAPI, HTTPException
 import sqlite3
 from pydantic import BaseModel, Field
