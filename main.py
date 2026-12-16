@@ -1,10 +1,13 @@
-
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 import sqlite3
+import os, bcrypt, jwt
 from pydantic import BaseModel, Field
 from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
+from datetime import datetime, timedelta, timezone
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
+SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
 
 DB_PATH = Path(__file__).parent / "expenses.db"
 
@@ -13,13 +16,24 @@ class ExpenseIn(BaseModel) :
     item: str
     amount: float = Field(gt=0)    
 
+class UserIn(BaseModel):
+    username: str
+    password: str = Field(min_length=6)
+
+app = FastAPI()
+bearer = HTTPBearer()
+
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
-app = FastAPI()
-
+def get_current_user(creds: HTTPAuthorizationCredentials = Depends(bearer)):
+    try :
+        payload = jwt.decode(creds.credentials, SECRET_KEY, algorithms=["HS256"])
+    except jwt.PyJWTError:
+            HTTPException(status_code=401, detail="Invalid or expired token")
+    return payload["sub"]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -41,16 +55,50 @@ cur.execute("""
     )
     
 """) 
+
+cur.execute("""
+    CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
+    )
+""")
 conn.close()
 
+@app.get("/me")
+def me(username: str = Depends(get_current_user)):
+    return {"username": username}
+
 @app.get("/expenses") 
-def root() :
+def root(username: str = Depends(get_current_user)):
     conn = get_conn()
     try :
         cur = conn.cursor()
         cur.execute("SELECT * FROM expenses")
         rows = cur.fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+@app.post("/login")
+def login(user : UserIn) :
+    conn = get_conn()
+    try :
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM users WHERE username = ?",(user.username,))
+        row = cur.fetchone()
+        if row :
+            if bcrypt.checkpw(user.password.encode(), row["password_hash"].encode()) :
+                payload = {
+                    "sub" : row["username"],
+                    "exp" : datetime.now(timezone.utc) + timedelta(minutes=30),
+                }
+                token = jwt.encode(payload, SECRET_KEY, algorithm = "HS256")
+                return {"access_token": token, "token_type": "bearer"}
+            else :
+                raise HTTPException(status_code=401, detail="Wrong username or password")
+        else :
+            raise HTTPException(status_code=401, detail="Wrong username or password")
     finally:
         conn.close()
 
@@ -80,9 +128,24 @@ def add(expense : ExpenseIn) :
         cur.execute("INSERT INTO expenses (item, amount) VALUES (?, ?)", (item, amount))
         conn.commit()
         return {"id" : cur.lastrowid, "item" : item, "amount" : amount}
+
     finally:
          conn.close()
 
+@app.post("/register",status_code=201)
+def register(user : UserIn) :
+    hashed = bcrypt.hashpw(user.password.encode(), bcrypt.gensalt()).decode()
+    conn = get_conn()
+    try :
+        cur = conn.cursor()
+        try :
+            cur.execute("INSERT INTO users (username, password_hash) VALUES (?,?)", (user.username, hashed))
+            conn.commit()
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=409, detail="Username already taken")
+        return {"id": cur.lastrowid, "username": user.username}
+    finally :
+        conn.close()
 
 @app.delete("/expenses/{expense_id}")
 def delete_expense(expense_id : int) :
