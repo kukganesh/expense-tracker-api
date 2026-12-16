@@ -103,7 +103,7 @@ def login(user : UserIn) :
         conn.close()
 
 @app.get("/expenses/{expense_id}")
-def getById(expense_id : int) :
+def getById(expense_id : int, username: str = Depends(get_current_user)) :
     conn = get_conn()
     try :
         cur = conn.cursor()
@@ -117,7 +117,7 @@ def getById(expense_id : int) :
         conn.close()
 
 @app.post("/expenses",status_code=201) 
-def add(expense : ExpenseIn) :
+def add(expense : ExpenseIn, username: str = Depends(get_current_user)) :
     amount = expense.amount
     item = expense.item.strip()
     if not item:
@@ -148,7 +148,7 @@ def register(user : UserIn) :
         conn.close()
 
 @app.delete("/expenses/{expense_id}")
-def delete_expense(expense_id : int) :
+def delete_expense(expense_id : int, username: str = Depends(get_current_user)) :
     conn = get_conn()
     try :
         cur = conn.cursor()
@@ -163,7 +163,7 @@ def delete_expense(expense_id : int) :
        conn.close()
 
 @app.patch("/expenses/{expense_id}")
-def update_expense(expense_id : int, item : str = None, amount : float = None) :
+def update_expense(expense_id : int, item : str = None, amount : float = None, username: str = Depends(get_current_user)) :
     
     if item is None and amount is None:
         raise HTTPException(status_code=400, detail="atleast one felid should be updated")
