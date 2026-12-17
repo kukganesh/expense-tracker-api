@@ -32,8 +32,8 @@ def get_current_user(creds: HTTPAuthorizationCredentials = Depends(bearer)):
     try :
         payload = jwt.decode(creds.credentials, SECRET_KEY, algorithms=["HS256"])
     except jwt.PyJWTError:
-            HTTPException(status_code=401, detail="Invalid or expired token")
-    return payload["sub"]
+            raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return int(payload["sub"])
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -51,7 +51,8 @@ cur.execute("""
     CREATE TABLE IF NOT EXISTS expenses (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         item TEXT NOT NULL,
-        amount REAL NOT NULL CHECK (amount > 0)
+        amount REAL NOT NULL CHECK (amount > 0),
+        user_id INTEGER NOT NULL
     )
     
 """) 
@@ -66,15 +67,15 @@ cur.execute("""
 conn.close()
 
 @app.get("/me")
-def me(username: str = Depends(get_current_user)):
-    return {"username": username}
+def me(user_id: int = Depends(get_current_user)):
+    return {"user_id": user_id}
 
 @app.get("/expenses") 
-def root(username: str = Depends(get_current_user)):
+def root(user_id: int = Depends(get_current_user)):
     conn = get_conn()
     try :
         cur = conn.cursor()
-        cur.execute("SELECT * FROM expenses")
+        cur.execute("SELECT * FROM expenses WHERE user_id = ?", (user_id,   ))
         rows = cur.fetchall()
         return [dict(r) for r in rows]
     finally:
@@ -90,7 +91,7 @@ def login(user : UserIn) :
         if row :
             if bcrypt.checkpw(user.password.encode(), row["password_hash"].encode()) :
                 payload = {
-                    "sub" : row["username"],
+                    "sub" : str(row["id"]),
                     "exp" : datetime.now(timezone.utc) + timedelta(minutes=30),
                 }
                 token = jwt.encode(payload, SECRET_KEY, algorithm = "HS256")
@@ -103,21 +104,24 @@ def login(user : UserIn) :
         conn.close()
 
 @app.get("/expenses/{expense_id}")
-def getById(expense_id : int, username: str = Depends(get_current_user)) :
+def getById(expense_id : int, user_id: int = Depends(get_current_user)) :
     conn = get_conn()
     try :
         cur = conn.cursor()
         cur.execute("SELECT * FROM expenses WHERE id = ?" , (expense_id,))
         x = cur.fetchone()
-        if x :
-            return dict(x)
-        else :
+        if not x:
             raise HTTPException(status_code=404, detail="Expense not found")
+
+        if x["user_id"] != user_id :
+            raise HTTPException(status_code=403, detail="forbidden")
+        return dict(x)
+
     finally:
         conn.close()
 
 @app.post("/expenses",status_code=201) 
-def add(expense : ExpenseIn, username: str = Depends(get_current_user)) :
+def add(expense : ExpenseIn, user_id: int = Depends(get_current_user)) :
     amount = expense.amount
     item = expense.item.strip()
     if not item:
@@ -125,9 +129,9 @@ def add(expense : ExpenseIn, username: str = Depends(get_current_user)) :
     conn = get_conn()
     try :
         cur = conn.cursor()
-        cur.execute("INSERT INTO expenses (item, amount) VALUES (?, ?)", (item, amount))
+        cur.execute("INSERT INTO expenses (item, amount, user_id) VALUES (?, ?, ?)", (item, amount, user_id))
         conn.commit()
-        return {"id" : cur.lastrowid, "item" : item, "amount" : amount}
+        return {"id" : cur.lastrowid, "item" : item, "amount" : amount, "user_id": user_id}
 
     finally:
          conn.close()
@@ -148,22 +152,25 @@ def register(user : UserIn) :
         conn.close()
 
 @app.delete("/expenses/{expense_id}")
-def delete_expense(expense_id : int, username: str = Depends(get_current_user)) :
+def delete_expense(expense_id : int, user_id: int = Depends(get_current_user)) :
     conn = get_conn()
     try :
         cur = conn.cursor()
         cur.execute("SELECT * FROM expenses WHERE id = ?", (expense_id,))
         deleted = cur.fetchone()
-        if not deleted :
+        if not deleted:
             raise HTTPException(status_code=404, detail="Expense not found")
-        cur.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
-        conn.commit()
-        return {"message" : "Expense deleted sucessfully", "deleted" : dict(deleted)}
+        if deleted["user_id"] == user_id :
+            cur.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+            conn.commit()
+            return {"message" : "Expense deleted sucessfully", "deleted" : dict(deleted)}
+        else :
+            raise HTTPException(status_code=403, detail="forbidden")
     finally:
        conn.close()
 
 @app.patch("/expenses/{expense_id}")
-def update_expense(expense_id : int, item : str = None, amount : float = None, username: str = Depends(get_current_user)) :
+def update_expense(expense_id : int, item : str = None, amount : float = None, user_id: int = Depends(get_current_user)) :
     
     if item is None and amount is None:
         raise HTTPException(status_code=400, detail="atleast one felid should be updated")
@@ -179,7 +186,9 @@ def update_expense(expense_id : int, item : str = None, amount : float = None, u
         cur.execute("SELECT * FROM expenses WHERE id = ?", (expense_id,))
         B_update = cur.fetchone()
         if not B_update :
-                raise HTTPException(status_code=404, detail="Expense not found")
+            raise HTTPException(status_code=404, detail="Expense not found")
+        if B_update["user_id"] != user_id :
+            raise HTTPException(status_code=403, detail="forbidden")
         if item is not None :
             cur.execute("UPDATE expenses SET item = ? where id = ?", (item, expense_id) )
         if amount is not None:
