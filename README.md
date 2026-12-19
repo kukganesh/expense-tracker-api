@@ -54,6 +54,15 @@ Then open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 
 The database file `expenses.db` is created automatically on the first run. It is not committed to git.
 
+## Run the tests
+
+```powershell
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests use a temporary database, so your real `expenses.db` is never touched. They check registering, logging in, that the expense endpoints need a token, and that one user cannot read or delete another user's expenses.
+
 ### Environment variable
 
 | Name | What it is |
@@ -186,7 +195,7 @@ expense-tracker-api/
 - [x] Deploy and add the live link above (Render, free tier)
 - [x] User accounts with password hashing and JWT login
 - [x] Each user only sees their own expenses
-- [ ] Tests with pytest and FastAPI's `TestClient`
+- [x] Tests with pytest and FastAPI's `TestClient`
 - [ ] Dockerfile
 - [ ] Take the PATCH fields as a JSON body instead of query parameters
 - [ ] Move from SQLite to PostgreSQL, so data survives restarts on the free tier
