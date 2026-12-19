@@ -9,8 +9,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
 
-DB_PATH = Path(__file__).parent / "expenses.db"
-
+DB_PATH = Path(os.environ.get("DB_PATH", Path(__file__).parent / "expenses.db"))
 
 class ExpenseIn(BaseModel) :
     item: str
