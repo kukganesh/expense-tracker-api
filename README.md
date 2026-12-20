@@ -77,6 +77,15 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 On Render it is set under the service's Environment settings. It is never written in the code or committed.
 
+## Run it with Docker
+
+```powershell
+docker build -t expense-api .
+docker run --rm -p 8000:8000 -e SECRET_KEY=local-test-key expense-api
+```
+
+Then open http://localhost:8000/docs. The database lives inside the container, so the data is gone when the container stops. Use a real random `SECRET_KEY` anywhere that is not local testing.
+
 ## Endpoints
 
 | Method | Path | What it does | Needs a token | Success |
@@ -196,7 +205,7 @@ expense-tracker-api/
 - [x] User accounts with password hashing and JWT login
 - [x] Each user only sees their own expenses
 - [x] Tests with pytest and FastAPI's `TestClient`
-- [ ] Dockerfile
+- [x] Dockerfile
 - [ ] Take the PATCH fields as a JSON body instead of query parameters
 - [ ] Move from SQLite to PostgreSQL, so data survives restarts on the free tier
 - [ ] Monthly summary endpoint (total per month)
